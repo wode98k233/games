@@ -18,7 +18,8 @@ class HUD:
         self.font_large = pygame.font.Font(None, 48)
 
     def render(self, screen, score: int, combo: int, multiplier: int,
-               has_shield: bool = False, magnet_active: bool = False):
+               has_shield: bool = False, magnet_active: bool = False,
+               dash_cooldown: float = 0, is_dashing: bool = False):
         """渲染HUD"""
 
         score_text = self.font.render(f"分数: {score}", True, NEON_YELLOW)
@@ -40,6 +41,24 @@ class HUD:
         if magnet_active:
             magnet_text = self.font.render("🧲 磁铁", True, NEON_PURPLE)
             screen.blit(magnet_text, (SCREEN_WIDTH - 120, 50))
+
+        if is_dashing:
+            dash_text = self.font.render("⚡ 冲刺!", True, (255, 255, 0))
+            screen.blit(dash_text, (SCREEN_WIDTH - 120, 80))
+        elif dash_cooldown > 0:
+            cooldown_percent = max(0, 1 - dash_cooldown / 2000)
+            dash_bar_width = 80
+            dash_bar_height = 8
+            dash_bar_x = SCREEN_WIDTH - 120
+            dash_bar_y = 85
+
+            bg_surface = pygame.Surface((dash_bar_width, dash_bar_height))
+            bg_surface.fill((50, 50, 50))
+            screen.blit(bg_surface, (dash_bar_x, dash_bar_y))
+
+            fg_surface = pygame.Surface((dash_bar_width * cooldown_percent, dash_bar_height))
+            fg_surface.fill((0, 255, 255))
+            screen.blit(fg_surface, (dash_bar_x, dash_bar_y))
 
 
 class StartScreen:

@@ -37,22 +37,42 @@ class Player(MovingEntity):
         self.colors = [NEON_CYAN, NEON_PINK]
         self.trail_positions = []
 
-    def update(self, dt: int, keys):
-        if keys[pygame.K_UP] or keys[pygame.K_w]:
-            self.velocity_y -= self.acceleration
-        if keys[pygame.K_DOWN] or keys[pygame.K_s]:
-            self.velocity_y += self.acceleration
+        self.is_dashing = False
+        self.dash_cooldown = 0
+        self.dash_duration = 150
+        self.dash_speed = 15
+        self.DASH_COOLDOWN_MAX = 2000
 
-        self.velocity_y *= self.friction
-        self.velocity_y = max(-self.speed, min(self.speed, self.velocity_y))
+    def update(self, dt: int, keys):
+        if self.is_dashing:
+            self.dash_duration -= dt
+            self.is_invincible = True
+            if self.dash_duration <= 0:
+                self.is_dashing = False
+                self.dash_duration = 150
+                self.dash_cooldown = self.DASH_COOLDOWN_MAX
+                self.is_invincible = False
+        else:
+            if keys[pygame.K_UP] or keys[pygame.K_w]:
+                self.velocity_y -= self.acceleration
+            if keys[pygame.K_DOWN] or keys[pygame.K_s]:
+                self.velocity_y += self.acceleration
+
+            if keys[pygame.K_LSHIFT] or keys[pygame.K_RSHIFT]:
+                self.try_dash()
+
+            self.velocity_y *= self.friction
+            self.velocity_y = max(-self.speed, min(self.speed, self.velocity_y))
+
         self.y += self.velocity_y
 
         self.y = max(0, min(SCREEN_HEIGHT - self.height, self.y))
 
         self.color_index = (self.color_index + 1) % len(self.colors)
 
-        self.trail_positions.append((self.x + self.width // 2, self.y + self.height // 2))
-        if len(self.trail_positions) > 10:
+        trail_pos = (self.x + self.width // 2, self.y + self.height // 2)
+        self.trail_positions.append(trail_pos)
+        if len(self.trail_positions) > (20 if self.is_dashing else 10):
             self.trail_positions.pop(0)
 
         if self.magnet_active:
@@ -60,10 +80,20 @@ class Player(MovingEntity):
             if self.magnet_timer <= 0:
                 self.magnet_active = False
 
-        if self.is_invincible:
+        if self.is_invincible and not self.is_dashing:
             self.invincible_timer -= dt
             if self.invincible_timer <= 0:
                 self.is_invincible = False
+
+        if self.dash_cooldown > 0:
+            self.dash_cooldown -= dt
+
+    def try_dash(self):
+        """尝试冲刺"""
+        if self.dash_cooldown <= 0 and not self.is_dashing:
+            self.is_dashing = True
+            self.is_invincible = True
+            self.trail_positions.clear()
 
     def activate_invincible(self, duration: int = None):
         """激活无敌状态"""
@@ -84,13 +114,14 @@ class Player(MovingEntity):
 
     def render(self, screen):
         for i, pos in enumerate(self.trail_positions):
-            alpha = int(100 * (i / len(self.trail_positions)))
+            alpha = int(150 * (i / len(self.trail_positions)))
             color = self.colors[(i // 2) % len(self.colors)]
-            glow = pygame.Surface((10, 10), pygame.SRCALPHA)
-            pygame.draw.circle(glow, (*color, alpha), (5, 5), 5)
-            screen.blit(glow, (pos[0] - 5, pos[1] - 5))
+            size = 8 if self.is_dashing else 5
+            glow = pygame.Surface((size * 2, size * 2), pygame.SRCALPHA)
+            pygame.draw.circle(glow, (*color, alpha), (size, size), size)
+            screen.blit(glow, (pos[0] - size, pos[1] - size))
 
-        if self.is_invincible and pygame.time.get_ticks() // 100 % 2:
+        if not self.is_dashing and self.is_invincible and pygame.time.get_ticks() // 100 % 2:
             return
 
         color = self.colors[self.color_index]
